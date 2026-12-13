@@ -25,3 +25,5 @@ Un servicio nuevo se añade primero a la lista.
 
 `servicios/h-ejemplo/` sirve de plantilla. Los marcadores `<D1_ID_...>` se sustituyen, a la vez en la lista
 y en el `wrangler.toml`, al crear las bases de datos.
+
+PR de prueba para que GitHub conozca el check.
