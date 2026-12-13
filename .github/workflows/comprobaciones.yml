@@ -26,13 +26,57 @@ jobs:
       - name: Rutas, carpetas y nombres
         run: |
           python3 - <<'PY'
-          import os, re, subprocess, sys, tomllib
+          import json, os, re, subprocess, sys, tomllib
 
           def git(*a):
               return subprocess.run(["git", *a], check=True, capture_output=True, text=True).stdout.split("\0")[:-1]
 
           servicio = r"h-[a-z0-9][a-z0-9-]{0,50}"
           fallos, carpetas, cambiadas = [], set(), set()
+
+          # Solo se admite lo conocido: un tipo de enlace nuevo de Cloudflare falla sin tocar nada.
+          ARRIBA = {"name", "main", "compatibility_date", "compatibility_flags", "routes", "d1_databases",
+                    "previews", "vars", "assets", "observability", "workers_dev", "preview_urls", "ai"}
+          PREVIEWS = {"d1_databases", "vars", "observability", "ai"}
+
+          def bases(bloque):
+              """[(nombre, id)] de las D1 del bloque; None si alguna lleva algo de mas."""
+              lista = bloque.get("d1_databases", [])
+              claves = {"binding", "database_name", "database_id", "migrations_dir"}
+              if not isinstance(lista, list) or not all(isinstance(d, dict) and set(d) <= claves for d in lista):
+                  return None
+              return [(d.get("database_name"), d.get("database_id")) for d in lista]
+
+          def revisar(conf, permitido, pruebas):
+              previews = conf.get("previews", {})
+              if not isinstance(previews, dict):
+                  yield "previews no es una tabla"
+                  previews = {}
+              for donde, bloque, claves in (("", conf, ARRIBA), ("previews.", previews, PREVIEWS)):
+                  for k in sorted(set(bloque) - claves):
+                      yield f"clave no permitida: {donde}{k}"
+                  ai = bloque.get("ai", {"binding": ""})
+                  if not isinstance(ai, dict) or set(ai) != {"binding"}:
+                      yield f"{donde}ai solo admite binding"
+              propia = [(permitido["database_name"], permitido["database_id"])] if "database_id" in permitido else []
+              if bases(conf) != propia:
+                  yield f"d1_databases tiene que ser exactamente la de servicios.json: {propia}"
+              de_pruebas = [(pruebas["database_name"], pruebas["database_id"])] if propia else []
+              if bases(previews) != de_pruebas:
+                  yield f"previews.d1_databases tiene que ser exactamente la de pruebas: {de_pruebas}"
+              dominio = permitido.get("dominio")
+              rutas = [[]] + ([[{"pattern": dominio, "custom_domain": True}]] if dominio else [])
+              if conf.get("routes", []) not in rutas:
+                  yield f"routes solo admite su dominio de servicios.json ({dominio}) con custom_domain = true"
+
+          try:  # la de main: una PR que toque .github/ ya falla por la ruta
+              with open(".github/servicios.json", encoding="utf-8") as f:
+                  lista = json.load(f)
+              pruebas, servicios = lista["pruebas"], dict(lista["servicios"])
+              pruebas["database_name"], pruebas["database_id"]
+          except (OSError, ValueError, KeyError, TypeError) as e:
+              fallos.append(f".github/servicios.json: falta o no se puede leer ({e})")
+              pruebas, servicios = None, {}
 
           for ruta in git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD"):
               m = re.fullmatch(rf"servicios/({servicio})/.+", ruta)
@@ -69,9 +113,11 @@ jobs:
                       conf = tomllib.load(f)
                   if conf.get("name") != c:
                       fallos.append(f"{toml}: name es {conf.get('name')!r} y tiene que ser {c!r}")
-                  if any("build" in bloque for bloque in [conf, *conf.get("env", {}).values()]):
-                      fallos.append(f"{toml}: no se admite el apartado build (ejecuta ordenes)")
-              except (ValueError, AttributeError, TypeError) as e:
+                  if c in servicios:
+                      fallos.extend(f"{toml}: {x}" for x in revisar(conf, servicios[c], pruebas))
+                  elif pruebas:
+                      fallos.append(f"{c}: no esta en .github/servicios.json (lo anade el planificador)")
+              except (ValueError, AttributeError, TypeError, KeyError) as e:
                   fallos.append(f"{toml}: no se puede leer ({e})")
 
           with open(os.environ["CAMBIADAS"], "w") as f:
