@@ -37,9 +37,11 @@ jobs:
 
           # Solo se admite lo conocido: un tipo de enlace nuevo de Cloudflare falla sin tocar nada.
           # Fuera a proposito: previews (sin Previews por rama), build (ejecuta ordenes al compilar),
-          # assets, alias, define, env y triggers.
+          # assets, alias, define, env, triggers y observability (podria exportar a destinos de la cuenta).
           ARRIBA = {"name", "main", "compatibility_date", "compatibility_flags", "routes", "d1_databases",
-                    "vars", "observability", "workers_dev", "preview_urls", "ai"}
+                    "vars", "workers_dev", "preview_urls", "ai"}
+          # Su configuracion o sus exclusiones cambiarian lo que gitleaks frena, aqui o en la VM.
+          GITLEAKS = {".gitleaksignore", ".gitleaks.toml"}
           # Sin dependencias: Workers Builds las instalaria y usaria su Wrangler.
           DEPENDENCIAS = {"package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock",
                           "pnpm-lock.yaml", "bun.lockb", "bun.lock", "node_modules", ".npmrc", ".nvmrc"}
@@ -62,6 +64,10 @@ jobs:
           def revisar(c, conf, permitido):
               for k in sorted(set(conf) - ARRIBA):
                   yield f"clave no permitida: {k}"
+              # Solo su dominio: ni workers.dev ni URLs de version (salen del dominio que cubre Access).
+              for k in ("workers_dev", "preview_urls"):
+                  if conf.get(k) is not False:
+                      yield f"{k} = false es obligatorio"
               if not dentro(c, conf.get("main")):
                   yield f"main tiene que ser una ruta dentro de servicios/{c}/"
               for d in conf.get("d1_databases", []) if isinstance(conf.get("d1_databases"), list) else []:
@@ -91,6 +97,9 @@ jobs:
 
           for ruta in git("ls-tree", "-r", "--name-only", "-z", "HEAD"):
               for p in ruta.split("/"):
+                  if p in GITLEAKS:
+                      fallos.append(f"{ruta!r}: sin configuracion ni exclusiones de gitleaks")
+                      break
                   if p in DEPENDENCIAS or p.startswith(".yarnrc"):
                       fallos.append(f"{ruta!r}: sin dependencias (ni package.json, ni bloqueos, ni node_modules, ni .npmrc/.yarnrc/.nvmrc)")
                       break

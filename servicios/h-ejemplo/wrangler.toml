@@ -3,6 +3,9 @@ name = "h-ejemplo"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 routes = [{ pattern = "h-ejemplo.incognytum.net", custom_domain = true }]
+# Obligatorios: solo se entra por el dominio de arriba, ni por workers.dev ni por URLs de version.
+workers_dev = false
+preview_urls = false
 
 # Lo fijo: base de datos propia de este servicio.
 [[d1_databases]]

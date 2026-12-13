@@ -17,7 +17,9 @@ No hay copias de prueba por rama (Previews): solo se despliega lo que entra en `
 - Configuración solo en `wrangler.toml`. Sin ficheros ocultos ni enlaces simbólicos.
 - Sin dependencias: ni `package.json`, ni ficheros de bloqueo, ni `node_modules`, ni `.npmrc`, `.yarnrc` o `.nvmrc`.
 - Solo ficheros `.js`, `.mjs`, `.toml`, `.sql` y `.md`. `main` y `migrations_dir` apuntan dentro de la carpeta del servicio.
-- En el `wrangler.toml` no valen `previews`, `build`, `assets`, `alias`, `define`, `env` ni `triggers`.
+- En el `wrangler.toml` no valen `previews`, `build`, `assets`, `alias`, `define`, `env`, `triggers` ni `observability`.
+- En el `wrangler.toml` son obligatorios `workers_dev = false` y `preview_urls = false`: al servicio solo se entra por su dominio.
+- Sin `.gitleaksignore` ni `.gitleaks.toml` en ninguna parte del repositorio.
 - El repositorio es público: aquí no entra ninguna clave ni ningún dato personal o de terceros.
 
 ## Lista de servicios permitidos
