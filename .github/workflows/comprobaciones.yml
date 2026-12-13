@@ -1,0 +1,114 @@
+# Comprobaciones obligatorias de cada PR a main. El nombre del job ("comprobaciones") es el que
+# exige la regla de main: no cambiarlo. Toda la logica va aqui dentro porque Hermes no puede
+# modificar .github/workflows. Sin secretos y con permiso de solo lectura.
+name: comprobaciones
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  comprobaciones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CAMBIADAS: ${{ runner.temp }}/cambiadas
+    steps:
+      # Se revisa el commit de fusion: HEAD^1 es main, HEAD^2 la rama de la PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Rutas, carpetas y nombres
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys, tomllib
+
+          def git(*a):
+              return subprocess.run(["git", *a], check=True, capture_output=True, text=True).stdout.split("\0")[:-1]
+
+          servicio = r"h-[a-z0-9][a-z0-9-]{0,50}"
+          fallos, carpetas, cambiadas = [], set(), set()
+
+          for ruta in git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD"):
+              m = re.fullmatch(rf"servicios/({servicio})/.+", ruta)
+              if m:
+                  cambiadas.add(m[1])
+              elif ruta != "README.md":
+                  fallos.append(f"{ruta!r}: fuera de servicios/h-*/ (solo se puede tocar eso y el README)")
+
+          for entrada in git("ls-tree", "-r", "-z", "HEAD", "--", "servicios"):
+              datos, ruta = entrada.split("\t", 1)
+              m = re.fullmatch(rf"servicios/({servicio})/(.+)", ruta)
+              if not m:
+                  fallos.append(f"{ruta!r}: fuera de servicios/h-*/ (nombre de carpeta no valido o fichero suelto)")
+                  continue
+              carpetas.add(m[1])
+              if datos.split()[0] not in ("100644", "100755"):
+                  fallos.append(f"{ruta!r}: enlace o submodulo, solo valen ficheros normales")
+              if any(p.startswith(".") for p in m[2].split("/")):
+                  fallos.append(f"{ruta!r}: fichero oculto")
+
+          if len(carpetas) > 10:
+              fallos.append(f"hay {len(carpetas)} carpetas en servicios/ y el maximo es 10")
+
+          for c in sorted(carpetas):
+              for n in ("wrangler.json", "wrangler.jsonc"):  # mandarian sobre el toml que se revisa
+                  if os.path.lexists(f"servicios/{c}/{n}"):
+                      fallos.append(f"servicios/{c}/{n}: solo se admite wrangler.toml")
+              toml = f"servicios/{c}/wrangler.toml"
+              if os.path.islink(toml) or not os.path.isfile(toml):
+                  fallos.append(f"{toml}: falta")
+                  continue
+              try:
+                  with open(toml, "rb") as f:
+                      conf = tomllib.load(f)
+                  if conf.get("name") != c:
+                      fallos.append(f"{toml}: name es {conf.get('name')!r} y tiene que ser {c!r}")
+                  if any("build" in bloque for bloque in [conf, *conf.get("env", {}).values()]):
+                      fallos.append(f"{toml}: no se admite el apartado build (ejecuta ordenes)")
+              except (ValueError, AttributeError, TypeError) as e:
+                  fallos.append(f"{toml}: no se puede leer ({e})")
+
+          with open(os.environ["CAMBIADAS"], "w") as f:
+              f.writelines(f"servicios/{c}\n" for c in sorted(cambiadas & carpetas))
+          for x in fallos:
+              print(f"::error::{x}")
+          sys.exit(1 if fallos else 0)
+          PY
+
+      - name: Secretos (gitleaks)
+        env:
+          VERSION: 8.30.1
+          HUELLA: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$HUELLA  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          # Todos los commits de la PR, aunque el secreto se borre despues; sin admitir "gitleaks:allow".
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --ignore-gitleaks-allow --log-opts="HEAD^1..HEAD^2" .
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: wrangler deploy --dry-run de las carpetas cambiadas
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm install --global wrangler@4.173.1
+          while read -r carpeta; do
+            echo "== $carpeta"
+            (
+              cd "$carpeta"
+              if [ -f package.json ]; then npm install --ignore-scripts --no-audit --no-fund </dev/null; fi
+              wrangler deploy --dry-run </dev/null
+            )
+          done < "$CAMBIADAS"

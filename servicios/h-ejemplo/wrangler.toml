@@ -1,0 +1,17 @@
+# Plantilla de un servicio de Hermes. "name" tiene que ser igual que la carpeta (h-...).
+name = "h-ejemplo"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+routes = [{ pattern = "h-ejemplo.incognytum.net", custom_domain = true }]
+
+# Lo fijo: base de datos propia de este servicio.
+[[d1_databases]]
+binding = "DB"
+database_name = "h-ejemplo"
+database_id = "<D1_ID_PRODUCCION>"
+
+# Las Previews (una por rama): la base de datos de pruebas comun a todos los servicios.
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "hermes-pruebas"
+database_id = "<D1_ID_PRUEBAS>"
