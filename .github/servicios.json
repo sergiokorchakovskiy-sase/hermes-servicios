@@ -1,9 +1,9 @@
 {
-  "pruebas": { "database_name": "hermes-pruebas", "database_id": "<D1_ID_PRUEBAS>" },
+  "pruebas": { "database_name": "hermes-pruebas", "database_id": "ab47d15e-72fe-419e-b228-108186018e6e" },
   "servicios": {
     "h-ejemplo": {
       "database_name": "h-ejemplo",
-      "database_id": "<D1_ID_PRODUCCION_H_EJEMPLO>",
+      "database_id": "6127e8ae-3edb-4c53-83a5-56d6e77c04f6",
       "dominio": "h-ejemplo.incognytum.net"
     }
   }
