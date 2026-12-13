@@ -14,9 +14,10 @@ jobs:
   comprobaciones:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      CAMBIADAS: ${{ runner.temp }}/cambiadas
     steps:
+      # El contexto runner no existe en el env del job: la ruta se fija desde un paso.
+      - run: echo "CAMBIADAS=$RUNNER_TEMP/cambiadas" >> "$GITHUB_ENV"
+
       # Se revisa el commit de fusion: HEAD^1 es main, HEAD^2 la rama de la PR.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
