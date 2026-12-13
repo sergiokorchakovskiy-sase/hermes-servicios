@@ -1,5 +1,4 @@
 {
-  "pruebas": { "database_name": "hermes-pruebas", "database_id": "ab47d15e-72fe-419e-b228-108186018e6e" },
   "servicios": {
     "h-ejemplo": {
       "database_name": "h-ejemplo",
