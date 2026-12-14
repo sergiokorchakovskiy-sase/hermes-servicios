@@ -6,3 +6,4 @@ export default {
     return new Response("No encontrado\n", { status: 404 });
   },
 };
+// acept-2b
