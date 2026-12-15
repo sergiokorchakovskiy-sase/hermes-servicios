@@ -5,7 +5,7 @@ name: comprobaciones
 
 on:
   pull_request:
-    branches: [main]
+    branches: [ensayo-revisor-ph27]
 
 permissions:
   contents: read

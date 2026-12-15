@@ -1,0 +1,17 @@
+# Check homonimo solo para el ensayo del punto 5 (origen GitHub Actions, no la app revisora).
+name: homonimo-ensayo
+
+on:
+  pull_request:
+    branches: [ensayo-revisor-ph27]
+    paths:
+      - "servicios/h-ejemplo/HOMONIMO.md"
+
+permissions: {}
+
+jobs:
+  revision-codex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "Check homonimo del ensayo punto 5 (origen GitHub Actions)"
