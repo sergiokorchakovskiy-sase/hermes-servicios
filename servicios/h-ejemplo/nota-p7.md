@@ -1,3 +1,3 @@
-# Nota ensayo punto 7 (v1)
+# Nota ensayo punto 7 (v2)
 
-Cambio inocuo v1 para probar cambio de punta en curso.
+Cambio de punta en curso mientras revision-codex esta in_progress.
