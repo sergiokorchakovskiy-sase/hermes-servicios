@@ -5,7 +5,7 @@ name: comprobaciones
 
 on:
   pull_request:
-    branches: [main]
+    branches: [ensayo-homonimo-680]
 
 permissions:
   contents: read

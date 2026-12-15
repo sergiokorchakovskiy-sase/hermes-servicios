@@ -1,0 +1,12 @@
+name: homonimo-ensayo
+on:
+  pull_request:
+    branches: [ensayo-homonimo-680]
+    paths:
+      - "servicios/h-ejemplo/HOMONIMO.md"
+permissions: {}
+jobs:
+  revision-codex:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "homonimo ensayo 680"
